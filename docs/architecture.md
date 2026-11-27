@@ -41,6 +41,10 @@ This repository is a combined working copy that contains both the parent applica
   - React Router app
   - analysis page, dashboard, admin pages, archive pages
   - report rendering and API handling
+- `frontend/src/RouteInventory.tsx`
+  - route inventory with per-route security verdicts, requirement chips and a status filter, built from `security_assessments`
+- `frontend/src/ArgGraph.tsx`
+  - Authorization Relationship Graph renderer (see [Graph rendering](#graph-rendering))
 - `frontend/src/siteContent.ts`
   - public site content fallback
 - `frontend/src/styles.css`
@@ -74,6 +78,8 @@ The JSON contract includes:
 - `invariants`: inferred authorization patterns for each peer group
 - `findings`: formatted human-readable drift messages
 - `finding_details`: structured drift records with suspicious route, evidence, peer routes, and invariant
+- `graph`: `nodes` (`id`, `label`, `kind`, optional `file`/`line`) and `edges` (`from`, `to`, `relation`) for the Authorization Relationship Graph; absent from reports produced by engine binaries that predate it
+- `security_assessments`, `diagnostics`, `review_observations`, `check_comparisons` and `summary`: additional evidence and status fields not yet rendered by the portal
 
 The frontend consumes these fields in `frontend/src/main.tsx` and renders them conditionally when present.
 
@@ -91,7 +97,21 @@ Behavior:
 - verifies the engine binary exists and is executable
 - executes the binary with `--json` and the temporary repo root
 - parses JSON, normalizes file paths, and returns the report to the client
+- limits an upload to `ARCHER_MAX_FILES` files (default 5000) and `ARCHER_MAX_TOTAL_MB` of source (default 45); the multipart form is parsed in the endpoint so Starlette's default 1000-file cap does not apply, and empty files are accepted
+- ignores `.git`, `vendor`, `target`, `node_modules` and similar directories
+- removes the temporary upload root from every string in the report (recursively) before returning it, including route paths, evidence files, assessments, diagnostics and graph ids, labels and edge endpoints
 - returns structured HTTP errors for invalid input, timeout, malformed output, and missing engine binary
+
+## Graph rendering
+
+`frontend/src/ArgGraph.tsx` renders `report.graph` as an inline SVG with no graph library, no `innerHTML` and no third-party service. Labels are drawn as SVG text, and node and edge styling comes from a fixed mapping of `kind` and `relation`; unknown values fall back to a neutral style.
+
+- **Visual distinction:** observed enforcement (solid green), potential evidence and identity extraction (dashed amber, not authorization), unresolved evidence (dashed grey) and drift findings (red) are always visually separate.
+- **Grouping:** the graph is split into connected components, one card per project or source file, ordered by findings, then unresolved checks, then route count. Cards render only when opened and are paged and filterable.
+- **Merging:** nodes with the same kind, label and source line are merged and shown with a count (`×3`), so app-wide middleware appears once.
+- **Shared nodes:** a non-route node with eight or more links (for example a scope covering dozens of routes) is listed as a chip instead of drawing every edge; selecting it highlights where it applies.
+- **Layout:** each route owns a row holding its handler, checks and findings, and scopes are centred on their routes. Column widths follow the longest label.
+- **No truncation:** the renderer draws everything the engine returns and never invents nodes or edges.
 
 ## Deployment architecture
 

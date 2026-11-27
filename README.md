@@ -65,6 +65,9 @@ Backend values are documented in `backend/.env.example`:
 - `S3_ENDPOINT_URL` — set for MinIO/other compatible storage; omit for AWS S3
 - `SEED_INITIAL_USERS`, `INITIAL_USER_PASSWORDS_JSON` — one-time secure initial-user bootstrap only
 - `MAX_UPLOAD_MB` — server-enforced file size limit
+- `ARCHER_BINARY` — absolute path of the Archer engine binary (defaults to `archer-starter/target/release/archer` if present, otherwise `target/debug/archer`)
+- `ARCHER_MAX_FILES` — maximum files accepted per analysis upload (default `5000`)
+- `ARCHER_MAX_TOTAL_MB` — maximum total source size per analysis upload (default `45`; keep below the Nginx `client_max_body_size`)
 
 For AWS, create a private bucket and attach a least-privilege IAM role to EC2. The role needs bucket-scoped list/head access and object `PutObject`, `GetObject`, and `DeleteObject` permissions. Do not make the bucket public: download access is delivered by short-lived presigned URLs.
 
@@ -97,6 +100,10 @@ The unique `(title, version)` constraint prevents overwriting an old version. Pu
 - `POST /api/archer/analyze` accepts a repository folder and returns the JSON Archer analysis report.
 
 The analysis service runs the Rust binary configured by `ARCHER_BINARY`. For local development, build it with `cd archer-starter && cargo build`; production deployments should use `cargo build --release` and set the absolute release-binary path in the backend environment.
+
+The backend prefers `target/release/archer` whenever it exists, and `make archer` only builds the debug binary. After changing the engine, rebuild the release binary (`cd archer-starter && cargo build --release`) or the portal will keep running the old one; a stale release binary is the usual reason a new report field, such as `graph`, is missing.
+
+The analysis page uploads only `.rs` files, `Cargo.toml` and `Cargo.lock` (skipping `.git`, `target`, `node_modules`, `vendor` and similar folders). Uploads are limited to `ARCHER_MAX_FILES` files and `ARCHER_MAX_TOTAL_MB` of source; larger folders are rejected with a message instead of being truncated. For very large monorepos, select a single workspace member.
 
 ## Deployment on a normal server
 

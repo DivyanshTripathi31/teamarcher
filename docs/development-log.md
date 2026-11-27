@@ -1,5 +1,20 @@
 # Development log
 
+## Date: 2026-11-27
+
+### Graph renderer, large uploads and middleware resolution
+
+- Portal: added `frontend/src/ArgGraph.tsx`, an inline-SVG renderer for `report.graph`. It groups the graph per project/file, merges identical evidence with counts, lists widely shared nodes as chips instead of drawing hundreds of converging edges, and sizes columns to their labels. It has no node or edge limits and lazily renders only opened groups. The report page also gained collapsible route-inventory and peer-group sections, an "Analyse another repository" button, and a fix for a grid column that let a wide graph push the page off-center.
+- Backend: analysis uploads now allow up to `ARCHER_MAX_FILES` (5000) files and `ARCHER_MAX_TOTAL_MB` (45) of source. The endpoint parses the multipart form itself because Starlette caps forms at 1000 files by default, empty `.rs` files are accepted, and `.git`/`vendor` are ignored. Graph node ids, labels, files and edge endpoints have the temporary upload root removed. The engine itself had no file cap; it scanned 1,443 files of rust-analyzer in about 3 seconds.
+- Frontend upload: only `.rs`, `Cargo.toml` and `Cargo.lock` are sent, and an oversized selection is reported instead of being silently truncated at 500 files.
+- Engine: helper functions whose declared return type is a known non-security middleware type are no longer reported as `UnresolvedMiddleware`, and `validate_*` names are recognized as enforcement checks. Two regression tests were added.
+- Diagnosis notes: a missing `graph` in the portal was caused by a stale `target/release/archer` (built before the graph existed) that the backend prefers over the debug build. `casbin-rs` yields zero routes because it is not an Actix-Web application.
+- Engine: a method check whose result directly selects a rejection branch (`if claims.validate_permissions(..) { .. } else { Err(..) }` or `if !check { return Err(..) }`) among the handler's top-level statements is now verified instead of "unresolved enforcement". Four tests cover both shapes and four non-gating shapes (ignored result, nested under another condition, non-rejecting `else`, compound condition). On the Auth0 sample `/admin` is now `Protected` while `/protected` (extractor only) and `/public` are unchanged; the full suite (157 tests) passes and the benchmark and rustrak summaries are unchanged.
+- Portal: route inventory now shows a per-route verdict (Protected, Identity required · unverified, Unverified, No authorization found) with requirement chips and a filter, built only from the engine's `security_assessments`.
+- Privacy fix: the backend previously cleaned only selected fields, so the temporary upload path still reached the browser in `routes[].application`, `security_assessments`, `diagnostics` and two evidence fields (74 occurrences on the Auth0 sample). It now scrubs every string in the report recursively (0 occurrences after).
+- Decision: the LLM explanation layer is deferred; the design is in `docs/llm-explanation-layer.md`.
+- Not verified: the full signed-in browser flow with these changes, and the engine on repositories beyond the benchmark folders, `rustrak-main` and the Auth0 Actix sample.
+
 ## Date: 2026-10-19
 
 ### Authenticated API integration with the current engine
