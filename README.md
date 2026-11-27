@@ -188,6 +188,10 @@ When registrar verification is complete, switch the workflow's `VITE_BASE_PATH` 
 
 Set the public `VITE_API_BASE_URL` at build time. GitHub Actions is prepared to use `https://api.teamarcher.in`; this is a public API location, not a secret, and it does not require the backend to be live during the static build. Never put credentials or private values in a `VITE_*` variable.
 
+## Future scope
+
+The optional LLM explanation layer is deferred. The design, privacy rules and open decisions are recorded in [docs/llm-explanation-layer.md](docs/llm-explanation-layer.md); nothing is implemented and no model provider is configured.
+
 ## Browser compatibility
 
 Folder selection uses the browser’s `webkitdirectory` capability, supported by Chromium-based browsers. Dragging a folder itself is not equally consistent across browsers, so the page also provides an explicit **Add folder** control. Unsupported document formats remain downloadable and openable from the in-site viewer; PDFs, images and text display inside the portal.

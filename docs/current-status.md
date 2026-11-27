@@ -37,6 +37,7 @@
 - A separate Python or JavaScript detector reimplementation
 - Benchmark artifact directory or expected fixture set in this checkout
 - Verified production deployment against live cloud infrastructure in this environment
+- LLM explanation layer: deferred future scope; design in [llm-explanation-layer.md](llm-explanation-layer.md). The Explain findings button is disabled and no model provider is configured
 
 ## Blocked
 
