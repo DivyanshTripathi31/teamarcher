@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 
 export type ArgNode = { id: string; label: string; kind: string; file?: string | null; line?: number | null; count?: number }
 export type ArgEdge = { from: string; to: string; relation: string }
@@ -34,6 +34,7 @@ const RELATIONS: Record<string, { tone: Tone; dashed: boolean }> = {
   ViolatesContract: { tone: 'finding', dashed: false },
   FlagsRoute: { tone: 'finding', dashed: false },
 }
+const COLUMN_TITLES: Record<number, string> = { 0: 'Scope', 1: 'Route', 2: 'Middleware / guard', 3: 'Handler', 4: 'Checks & identity', 5: 'Contract', 6: 'Finding' }
 const kindInfo = (k: string) => KINDS[k] || { col: 3, tone: 'structure' as Tone }
 const relInfo = (r: string) => RELATIONS[r] || { tone: 'structure' as Tone, dashed: false }
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s)
@@ -87,6 +88,9 @@ function buildGroups(graph: ArgGraphData) {
 function GroupGraph({ group }: { group: Group }) {
   const [selected, setSelected] = useState<string | null>(null)
   const [showAll, setShowAll] = useState(false)
+  const [zoom, setZoom] = useState(1)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const pan = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
   const layout = useMemo(() => {
     const deg = new Map<string, number>()
     group.edges.forEach(e => { deg.set(e.from, (deg.get(e.from) || 0) + 1); deg.set(e.to, (deg.get(e.to) || 0) + 1) })
@@ -176,7 +180,7 @@ function GroupGraph({ group }: { group: Group }) {
       pos, flow, flowEdges, hubNodes, deg,
       width: Math.max(300, (xs.length ? xs[xs.length - 1] + widths[widths.length - 1] : PAD) + PAD),
       height: PAD * 2 + 22 + (maxY - minY) * ROW_H + NODE_H,
-      headers: used.map((c, i) => ({ x: xs[i], name: Object.entries(KINDS).filter(([, v]) => v.col === c).map(([k]) => k).join(' / ') || 'Other' })),
+      headers: used.map((c, i) => ({ x: xs[i], name: COLUMN_TITLES[c] || 'Other' })),
     }
   }, [group])
   const node = group.nodes.find(n => n.id === selected)
@@ -191,8 +195,20 @@ function GroupGraph({ group }: { group: Group }) {
       <div>{layout.hubNodes.map(n => <button type="button" key={n.id} className={`arg-hub ${kindInfo(n.kind).tone}${selected === n.id ? ' selected' : ''}`} aria-pressed={selected === n.id} onClick={() => toggle(n.id)} title={`${n.kind}: ${n.label}`}>
         <b>{clip(String(n.label), 44)}</b><small>{n.file ? `${n.file.split('/').pop()}${n.line ? `:${n.line}` : ''} · ` : ''}{layout.deg.get(n.id)} links</small></button>)}</div>
     </div>}
-    <div className="arg-scroll">
-      <svg role="img" aria-label={`Authorization graph for ${group.title}`} width={layout.width} height={layout.height} viewBox={`0 0 ${layout.width} ${layout.height}`}>
+    <div className="arg-tools" role="group" aria-label="Graph zoom">
+      <button type="button" onClick={() => setZoom(z => Math.max(0.3, +(z - 0.15).toFixed(2)))} aria-label="Zoom out" disabled={zoom <= 0.3}>−</button>
+      <span aria-live="polite">{Math.round(zoom * 100)}%</span>
+      <button type="button" onClick={() => setZoom(z => Math.min(2, +(z + 0.15).toFixed(2)))} aria-label="Zoom in" disabled={zoom >= 2}>+</button>
+      <button type="button" onClick={() => { const w = scrollRef.current?.clientWidth || layout.width; setZoom(Math.max(0.3, Math.min(1, +((w - 8) / layout.width).toFixed(2)))); scrollRef.current?.scrollTo({ left: 0 }) }}>Fit width</button>
+      <button type="button" onClick={() => setZoom(1)} disabled={zoom === 1}>100%</button>
+      <small>Drag to pan</small>
+    </div>
+    <div className="arg-scroll" ref={scrollRef}
+      onPointerDown={e => { if ((e.target as Element).closest('.arg-node')) return; pan.current = { x: e.clientX, y: e.clientY, left: e.currentTarget.scrollLeft, top: e.currentTarget.scrollTop }; e.currentTarget.setPointerCapture(e.pointerId); e.currentTarget.classList.add('panning') }}
+      onPointerMove={e => { const p = pan.current; if (!p) return; e.currentTarget.scrollLeft = p.left - (e.clientX - p.x); e.currentTarget.scrollTop = p.top - (e.clientY - p.y) }}
+      onPointerUp={e => { pan.current = null; e.currentTarget.classList.remove('panning') }}
+      onPointerCancel={e => { pan.current = null; e.currentTarget.classList.remove('panning') }}>
+      <svg role="img" aria-label={`Authorization graph for ${group.title}`} width={layout.width * zoom} height={layout.height * zoom} viewBox={`0 0 ${layout.width} ${layout.height}`}>
         {layout.headers.map(h => <text key={h.x} x={h.x} y={PAD} className="arg-colhead">{clip(h.name, 40)}</text>)}
         {layout.flowEdges.map((e, i) => {
           const a = layout.pos.get(e.from)!, b = layout.pos.get(e.to)!, r = relInfo(e.relation)
