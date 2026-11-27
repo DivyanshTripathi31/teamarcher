@@ -321,6 +321,8 @@ async def analyze_repository(relative_paths: str, files: list[UploadFile], user:
                             edge[end] = strip_upload_root(edge[end], root)
         report["findings"] = [strip_upload_root(finding, root) for finding in report.get("findings", [])]
         report["parse_errors"] = [strip_upload_root(error, root) for error in report.get("parse_errors", [])]
+        # Catch-all: any other report field (assessments, diagnostics, evidence) may embed the temp root.
+        report = scrub_upload_root(report, root, Path(directory))
     report["repository_files"] = len(selected)
     report["repository_bytes"] = written
     return report
@@ -330,6 +332,22 @@ def normalize_report_path(value: object, root: Path) -> str:
         return str(Path(str(value)).resolve().relative_to(root))
     except (KeyError, ValueError, TypeError):
         return Path(str(value or "unknown")).name
+
+def scrub_upload_root(value: object, root: Path, raw_root: Path) -> object:
+    """Recursively remove the temporary upload directory from every string in the report."""
+    prefixes = sorted({f"{root}{os.sep}", f"{raw_root}{os.sep}", str(root), str(raw_root)}, key=len, reverse=True)
+    def walk(item: object) -> object:
+        if isinstance(item, str):
+            for prefix in prefixes:
+                item = item.replace(prefix, "")
+            return item
+        if isinstance(item, list):
+            return [walk(entry) for entry in item]
+        if isinstance(item, dict):
+            return {key: walk(entry) for key, entry in item.items()}
+        return item
+    return walk(value)
+
 
 def strip_upload_root(text: str, root: Path) -> str:
     # Engine text embeds paths mid-sentence, so drop the root with its separator
