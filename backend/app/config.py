@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     initial_user_passwords_json: str = "{}"
     max_upload_mb: int = 50
     archer_binary: str = default_archer_binary()
+    archer_max_files: int = 5000
+    archer_max_total_mb: int = 45
 
 
 @lru_cache

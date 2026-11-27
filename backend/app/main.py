@@ -7,7 +7,7 @@ import re
 import subprocess
 import tempfile
 from typing import Optional
-from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, status
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, EmailStr, Field
@@ -40,7 +40,7 @@ CONTENT_TYPES = {
     ".md": "text/markdown; charset=utf-8",
 }
 ARCHER_ALLOWED = {".rs", ".toml", ".lock", ".md", ".txt", ".json", ".yaml", ".yml"}
-ARCHER_IGNORED_DIRS = {"target", "node_modules", ".venv", "venv", "dist", "build", "__pycache__"}
+ARCHER_IGNORED_DIRS = {".git", "vendor", "target", "node_modules", ".venv", "venv", "dist", "build", "__pycache__"}
 AVATAR_CONTENT_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 class Login(BaseModel): username: str; password: str
 class ProfileUpdate(BaseModel):
@@ -222,8 +222,19 @@ def team_member(slug: str, db: Session = Depends(get_db)):
     return public_member_out(user, roles)
 
 @app.post("/api/archer/analyze")
-async def analyze_repository(relative_paths: str = Form("[]"), files: list[UploadFile] = File(...), user: User = Depends(admin)):
+async def analyze_repository_upload(request: Request, user: User = Depends(admin)):
     password_changed(user)
+    # Starlette's default multipart cap is 1000 files; parse here so Archer's own limit applies.
+    limit = get_settings().archer_max_files
+    try:
+        form = await request.form(max_files=limit + 10, max_fields=limit + 10)
+    except Exception:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Upload could not be read; Archer accepts at most {limit} files")
+    files = [item for item in form.getlist("files") if hasattr(item, "read")]
+    return await analyze_repository(str(form.get("relative_paths") or "[]"), files, user)
+
+
+async def analyze_repository(relative_paths: str, files: list[UploadFile], user: User):
     if not files:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Upload at least one repository file")
     try:
@@ -233,8 +244,9 @@ async def analyze_repository(relative_paths: str = Form("[]"), files: list[Uploa
     if not isinstance(paths, list) or len(paths) != len(files):
         paths = [Path(file.filename or "").name for file in files]
     selected = [(file, path) for file, path in zip(files, paths) if not any(part in ARCHER_IGNORED_DIRS for part in Path(str(path).replace("\\", "/")).parts)]
-    if len(selected) > 500:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Repository contains more than 500 analyzable files; exclude generated files")
+    max_files = get_settings().archer_max_files
+    if len(selected) > max_files:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Repository contains {len(selected)} analyzable files; the limit is {max_files}. Select a smaller folder or a workspace member")
     if not selected:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "No analyzable repository files were selected")
 
@@ -250,11 +262,13 @@ async def analyze_repository(relative_paths: str = Form("[]"), files: list[Uploa
             if not filename or target.name != filename or target.suffix.lower() not in ARCHER_ALLOWED:
                 raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, f"Unsupported repository file: {filename}")
             contents = await file.read()
-            if not contents or len(contents) > settings.max_upload_mb * 1024 * 1024:
+            if len(contents) > settings.max_upload_mb * 1024 * 1024:  # empty files are valid Rust (stub modules, fixtures)
                 raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, f"Invalid file size: {filename}")
+            written += len(contents)
+            if written > settings.archer_max_total_mb * 1024 * 1024:
+                raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, f"Repository source exceeds the {settings.archer_max_total_mb} MB total limit")
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(contents)
-            written += len(contents)
         try:
             completed = subprocess.run([settings.archer_binary, "--json", str(root)], capture_output=True, text=True, timeout=120, check=False)
         except subprocess.TimeoutExpired:
@@ -291,6 +305,20 @@ async def analyze_repository(relative_paths: str = Form("[]"), files: list[Uploa
                 route["file"] = normalize_report_path(route.get("file"), root)
                 for evidence in route.get("authorization", []):
                     evidence["file"] = normalize_report_path(evidence.get("file"), root)
+        graph = report.get("graph")
+        if isinstance(graph, dict):
+            for node in graph.get("nodes", []):
+                if isinstance(node, dict) and node.get("file") is not None:
+                    node["file"] = normalize_report_path(node.get("file"), root)
+                if isinstance(node, dict) and isinstance(node.get("label"), str):
+                    node["label"] = strip_upload_root(node["label"], root)
+                if isinstance(node, dict) and isinstance(node.get("id"), str):
+                    node["id"] = strip_upload_root(node["id"], root)
+            for edge in graph.get("edges", []):
+                if isinstance(edge, dict):
+                    for end in ("from", "to"):
+                        if isinstance(edge.get(end), str):
+                            edge[end] = strip_upload_root(edge[end], root)
         report["findings"] = [strip_upload_root(finding, root) for finding in report.get("findings", [])]
         report["parse_errors"] = [strip_upload_root(error, root) for error in report.get("parse_errors", [])]
     report["repository_files"] = len(selected)
