@@ -200,7 +200,34 @@ Set the public `VITE_API_BASE_URL` at build time. GitHub Actions is prepared to 
 
 ## Future scope
 
+None of this is implemented. Each item says what is missing and where the notes live.
+
+### LLM explanation layer
+
 The optional LLM explanation layer is deferred. The design, privacy rules and open decisions are recorded in [docs/llm-explanation-layer.md](docs/llm-explanation-layer.md); nothing is implemented and no model provider is configured.
+
+### More framework coverage
+
+The engine reads Actix-Web, Axum, Rocket and Poem. Not yet covered:
+
+- **Salvo.** Routers are a tree where `.hoop()` applies to the whole subtree regardless of call order. The upstream `jwt-auth` example uses `JwtAuth` with `.force_passed(true)`, so whether `JwtAuth` rejects depends on that setting (confirm against the library before modelling it). A hoop can also reject through `ctrl.skip_rest()` with an Unauthorized rendering, which needs a different proof from the forwarding one used for Poem and Axum. Names pulled in through `use salvo::prelude::*` cannot be recognised by resolved import path today.
+- **Warp.** Routes are built by composing filters (`path("x").and(get()).and_then(handler)`), a different model from the builder chains and attributes handled so far.
+- **`poem-openapi`.** Operations declared with `#[OpenApi]` and `#[oai(path = .., method = ..)]` on an `impl`, mounted through `OpenApiService`, are not followed. This is a large part of the Poem ecosystem.
+- **Known gaps inside supported frameworks.** Axum helper functions that take the route path as a parameter; Axum `nest_service` and `route_service` (mounted tower services); Rocket `Route::new(..)`, `FileServer` and `Vec<Route>` mounts; Rocket applications assembled across several functions (each function currently gets its own application id, so their routes do not form peer groups with each other).
+
+Design notes for these are in the 2026-11-29 entry of [docs/development-log.md](docs/development-log.md); the current limits are in [docs/current-status.md](docs/current-status.md).
+
+### Authorization evidence the engine cannot verify yet
+
+- `?`-propagated method checks such as `actor.require(..)?`, whose body must reject for the check to count. This is what keeps the 201 `ApiActor` routes in `rustrak-main` at `Potential`.
+- Extractors and middleware that reject through a custom error type (for example `AuthError::InvalidToken`, whose status lives in an `IntoResponse` impl).
+- Matching authority names to roles or permissions (the `#[protect(..)]` family uses a naming heuristic).
+
+### Evaluation and verification
+
+- **Held-out check of the restored peer comparison.** The injected-drift set was not found in this checkout or on the development machine; it is the right test of whether the unverified-convention findings generalize beyond the name-based benchmark.
+- **Labeled ground truth** for Axum, Rocket and Poem authorization results. Today only route extraction is checked against upstream examples.
+- **Browser verification.** The full signed-in upload flow with the PDF report and framework selection, the PDF download in Safari and Firefox, and the new framework controls at narrow widths and in dark mode.
 
 ## Browser compatibility
 

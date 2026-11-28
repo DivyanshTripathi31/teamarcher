@@ -66,7 +66,7 @@
 
 - A separate Python or JavaScript detector reimplementation
 - Benchmark artifact directory or expected fixture set in this checkout
-- Warp and Salvo route extraction
+- Warp and Salvo route extraction, and `poem-openapi` routes. These and the other open items are listed under Future scope in the [README](../README.md#future-scope)
 - Verified production deployment against live cloud infrastructure in this environment
 - LLM explanation layer: deferred future scope; design in [llm-explanation-layer.md](llm-explanation-layer.md). The Explain findings button is disabled and no model provider is configured
 
