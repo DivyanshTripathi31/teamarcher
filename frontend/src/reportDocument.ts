@@ -11,6 +11,8 @@ type Finding = { peer_group_id: string; invariant: Invariant; suspicious_route: 
 type Diagnostic = { code: string; file?: string; line?: number; message: string }
 type Summary = { total_routes?: number; peer_compared_routes?: number; routes_without_peer_comparison?: number }
 export type PdfReport = {
+  frameworks_analyzed?: string[]
+  frameworks_mode?: string
   files_scanned: number
   parse_errors?: string[]
   routes?: { method: string; path: string; handler?: string | null; file: string; line: number }[]
@@ -26,6 +28,15 @@ export type PdfReport = {
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] as string))
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const loc = (ref: { file: string; line: number }) => `${esc(ref.file)}:${ref.line}`
+
+const LABELS: Record<string, string> = { 'actix-web': 'Actix-Web', axum: 'Axum', rocket: 'Rocket', poem: 'Poem' }
+
+// Which frameworks the engine read, so a restricted run is never mistaken for a full one.
+function frameworkLine(report: PdfReport) {
+  const names = (report.frameworks_analyzed || []).map(name => LABELS[name] || name)
+  if (!names.length) return 'Actix-Web, Axum, Rocket and Poem analysis'
+  return report.frameworks_mode === 'manual' ? `Restricted to ${names.join(', ')}` : `Auto-detected from ${names.join(', ')}`
+}
 
 export function reportFileStem(repoName: string, date = new Date()) {
   const safe = repoName.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'repository'
@@ -161,7 +172,7 @@ export function buildReportHtml(report: PdfReport, repoName: string, generated =
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(reportFileStem(repoName, generated))}</title><style>${css}</style></head><body><main>
 <header><div class="eyebrow">ARCHER · AUTHORIZATION DRIFT ANALYSIS</div><h1>${esc(repoName)}</h1>
-<div class="muted">Generated ${esc(generated.toISOString().slice(0, 16).replace('T', ' '))} UTC · Actix-Web, Axum, Rocket and Poem analysis · deterministic engine output</div></header>
+<div class="muted">Generated ${esc(generated.toISOString().slice(0, 16).replace('T', ' '))} UTC · ${esc(frameworkLine(report))} · deterministic engine output</div></header>
 <h2 style="margin-top:0">1. Overview</h2>${lead}<div class="tiles"><div class="tile"><b>${report.files_scanned ?? 0}</b><span>Files scanned</span></div><div class="tile"><b>${routeCount}</b><span>Routes extracted</span></div><div class="tile"><b>${groups.length}</b><span>Peer groups</span></div><div class="tile ${driftCount ? 'none' : ''}"><b>${driftCount}</b><span>Potential drift</span></div></div>
 ${tiles ? `<div class="eyebrow">ROUTES BY STATUS</div><div class="tiles">${tiles}</div>` : ''}${peerNote}
 <h2>2. Potential drift</h2>${findingsHtml}

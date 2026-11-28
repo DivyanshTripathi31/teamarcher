@@ -4,7 +4,8 @@ export type FrameworkScan = { frameworks: string[]; manifests: number }
 
 // Frameworks whose routes the engine extracts; the rest are detected only to explain an empty result.
 export const SUPPORTED_FRAMEWORKS = ['actix-web', 'axum', 'rocket', 'poem']
-const FRAMEWORK_LABELS: Record<string, string> = { 'actix-web': 'Actix-Web', axum: 'Axum', rocket: 'Rocket', poem: 'Poem' }
+export const FRAMEWORK_LABELS: Record<string, string> = { 'actix-web': 'Actix-Web', axum: 'Axum', rocket: 'Rocket', poem: 'Poem', warp: 'Warp', tide: 'Tide', salvo: 'Salvo', gotham: 'Gotham', rouille: 'Rouille' }
+export const frameworkLabel = (name: string) => FRAMEWORK_LABELS[name] || name
 const WEB_FRAMEWORKS = ['actix-web', 'axum', 'rocket', 'warp', 'poem', 'tide', 'salvo', 'gotham', 'rouille']
 
 // Reads Cargo.toml text for web-framework dependencies. Lexical only: it names what the manifest
