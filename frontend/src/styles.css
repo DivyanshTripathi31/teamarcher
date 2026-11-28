@@ -1639,3 +1639,6 @@ select { appearance: auto; }
   .home-problem { justify-content: flex-start; }
   .home-problem > .eyebrow { position: static; margin-bottom: 36px; }
 }
+
+.report-downloads{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.report-downloads .text-link{background:none;border:0;padding:0;cursor:pointer;font:inherit}

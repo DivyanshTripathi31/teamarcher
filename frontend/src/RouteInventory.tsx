@@ -4,13 +4,13 @@ export type ArcherEvidenceItem = {kind:string;mechanism:string;symbol?:string|nu
 export type InventoryRoute = {method:string;path:string;handler?:string|null;authorization:ArcherEvidenceItem[];line:number;file:string}
 export type ArcherRequirement = {dimension:string;values?:string[];mechanism:string;enforcement:string;confidence:string;symbol?:string;explanation?:string}
 export type ArcherAssessment = {route:{method:string;path:string;file:string;line:number;status:{status:string;reason?:string}};requirements?:ArcherRequirement[];uncertainty?:string[]}
-type RouteVerdictKey = 'protected'|'identity'|'unverified'|'none'|'unknown'
-type RouteVerdict = {key:RouteVerdictKey;label:string;detail:string}
-const VERDICT_ORDER:RouteVerdictKey[]=['protected','identity','unverified','none','unknown']
-const VERDICT_LABEL:Record<RouteVerdictKey,string>={protected:'Protected',identity:'Identity required · unverified',unverified:'Unverified',none:'No authorization found',unknown:'Status unavailable'}
+export type RouteVerdictKey = 'protected'|'identity'|'unverified'|'none'|'unknown'
+export type RouteVerdict = {key:RouteVerdictKey;label:string;detail:string}
+export const VERDICT_ORDER:RouteVerdictKey[]=['protected','identity','unverified','none','unknown']
+export const VERDICT_LABEL:Record<RouteVerdictKey,string>={protected:'Protected',identity:'Identity required · unverified',unverified:'Unverified',none:'No authorization found',unknown:'Status unavailable'}
 // Maps the engine's per-route assessment onto a plain-language verdict. It only restates what the
 // engine reported; "no authorization found" is deliberately not worded as "open" or "vulnerable".
-function routeVerdict(assessment?:ArcherAssessment):RouteVerdict{
+export function routeVerdict(assessment?:ArcherAssessment):RouteVerdict{
   if(!assessment)return {key:'unknown',label:VERDICT_LABEL.unknown,detail:'This report has no per-route security assessment (older engine build).'}
   const status=assessment.route.status.status,requirements=assessment.requirements||[]
   const observed=[...new Set(requirements.filter(item=>item.enforcement==='Observed'&&item.dimension!=='authentication').map(item=>item.dimension))]
@@ -22,10 +22,10 @@ function routeVerdict(assessment?:ArcherAssessment):RouteVerdict{
   return {key:'none',label:VERDICT_LABEL.none,detail:'No recognised authorization evidence. This is not proof the route is unprotected by other means.'}
 }
 // The engine prints symbols as raw token streams (`A :: b (x . y , )`); tidy them for reading.
-const compact=(text:string,max=110)=>{const t=text.replace(/\s+::\s+/g,'::').replace(/\s+\.\s+/g,'.').replace(/\s+\(/g,'(').replace(/\(\s+/g,'(').replace(/\s+\)/g,')').replace(/\s+,/g,',').replace(/,\)/g,')').replace(/\s{2,}/g,' ').trim();return t.length>max?`${t.slice(0,max-1)}…`:t}
+export const compact=(text:string,max=110)=>{const t=text.replace(/\s+::\s+/g,'::').replace(/\s+\.\s+/g,'.').replace(/\s+\(/g,'(').replace(/\(\s+/g,'(').replace(/\s+\)/g,')').replace(/\s+,/g,',').replace(/,\)/g,')').replace(/\s{2,}/g,' ').trim();return t.length>max?`${t.slice(0,max-1)}…`:t}
 const evidenceKey=(e:ArcherEvidenceItem)=>`${e.mechanism}|${e.symbol||''}|${e.file}|${e.line}`
 const requirementKey=(r:ArcherRequirement&{file?:string;line?:number})=>`${r.dimension}|${r.mechanism}|${r.symbol||''}|${r.file||''}|${r.line||0}`
-const requirementLabel=(r:ArcherRequirement)=>`${r.dimension==='unresolved'?`unresolved ${r.mechanism}`:r.dimension} · ${r.enforcement.toLowerCase()}${r.values?.length?` · ${r.values.join(', ')}`:r.symbol?` · ${compact(r.symbol,70)}`:''}`
+export const requirementLabel=(r:ArcherRequirement)=>`${r.dimension==='unresolved'?`unresolved ${r.mechanism}`:r.dimension} · ${r.enforcement.toLowerCase()}${r.values?.length?` · ${r.values.join(', ')}`:r.symbol?` · ${compact(r.symbol,70)}`:''}`
 export function RouteInventory({routes,assessments}:{routes:InventoryRoute[];assessments?:ArcherAssessment[]}){
   const [filter,setFilter]=useState<RouteVerdictKey|'all'>('all')
   const byKey=new Map((assessments||[]).map(item=>[`${item.route.method}|${item.route.path}|${item.route.file}|${item.route.line}`,item]))
