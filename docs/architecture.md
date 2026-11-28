@@ -71,6 +71,7 @@ The canonical engine currently defines the report model in `archer-starter/src/a
 
 The JSON contract includes:
 
+- `frameworks_analyzed` and `frameworks_mode`: the frameworks the run extracted routes for, and whether that was every supported one (`auto`) or a selection the caller made (`manual`)
 - `files_scanned`: number of Rust files scanned
 - `parse_errors`: parse diagnostics and skipped files
 - `routes`: extracted route entries with method, path, scope, handler, evidence, file, and line
@@ -92,6 +93,7 @@ The relevant endpoint is:
 Behavior:
 
 - accepts multipart upload with file list and optional relative path metadata
+- accepts an optional `frameworks` form field that restricts the analysis to some of `actix-web`, `axum`, `rocket` and `poem` (validated against that list; the engine receives it as `--frameworks`). Without it every supported framework is analysed, and each file is read by the extractor of the framework it uses. Files of an unselected framework produce no routes and are never reinterpreted as another framework's
 - rejects empty uploads
 - validates path safety and file types
 - verifies the engine binary exists and is executable
