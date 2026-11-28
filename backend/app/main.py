@@ -221,6 +221,29 @@ def team_member(slug: str, db: Session = Depends(get_db)):
     if not user: raise HTTPException(404, "Team member not found")
     return public_member_out(user, roles)
 
+# Frameworks the Archer engine can extract routes for; keep in sync with `archer --help`.
+ARCHER_FRAMEWORKS = ("actix-web", "axum", "rocket", "poem")
+ARCHER_FRAMEWORK_ALIASES = {"actix": "actix-web"}
+
+
+def parse_frameworks(value) -> list[str]:
+    """The frameworks a caller restricted the analysis to; an empty list means every supported one."""
+    text = str(value or "").strip()
+    if not text or text.lower() == "auto":
+        return []
+    chosen: list[str] = []
+    for raw in text.split(","):
+        name = raw.strip().lower().replace("_", "-")
+        if not name:
+            continue
+        name = ARCHER_FRAMEWORK_ALIASES.get(name, name)
+        if name not in ARCHER_FRAMEWORKS:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Unknown framework '{raw.strip()[:40]}'; supported: {', '.join(ARCHER_FRAMEWORKS)}")
+        if name not in chosen:
+            chosen.append(name)
+    return chosen
+
+
 @app.post("/api/archer/analyze")
 async def analyze_repository_upload(request: Request, user: User = Depends(admin)):
     password_changed(user)
@@ -231,10 +254,11 @@ async def analyze_repository_upload(request: Request, user: User = Depends(admin
     except Exception:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Upload could not be read; Archer accepts at most {limit} files")
     files = [item for item in form.getlist("files") if hasattr(item, "read")]
-    return await analyze_repository(str(form.get("relative_paths") or "[]"), files, user)
+    frameworks = parse_frameworks(form.get("frameworks"))
+    return await analyze_repository(str(form.get("relative_paths") or "[]"), files, user, frameworks)
 
 
-async def analyze_repository(relative_paths: str, files: list[UploadFile], user: User):
+async def analyze_repository(relative_paths: str, files: list[UploadFile], user: User, frameworks: list[str] | None = None):
     if not files:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Upload at least one repository file")
     try:
@@ -270,7 +294,10 @@ async def analyze_repository(relative_paths: str, files: list[UploadFile], user:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(contents)
         try:
-            completed = subprocess.run([settings.archer_binary, "--json", str(root)], capture_output=True, text=True, timeout=120, check=False)
+            command = [settings.archer_binary, "--json", str(root)]
+            if frameworks:
+                command += ["--frameworks", ",".join(frameworks)]
+            completed = subprocess.run(command, capture_output=True, text=True, timeout=120, check=False)
         except subprocess.TimeoutExpired:
             raise HTTPException(status.HTTP_504_GATEWAY_TIMEOUT, "Archer analysis timed out after 120 seconds")
         if completed.returncode != 0:
