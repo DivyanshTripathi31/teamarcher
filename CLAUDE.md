@@ -44,5 +44,4 @@ cd frontend && npm run build                          # tsc -b && vite build (ty
 
 ## Known doc drift (code is authoritative)
 - README says public copy lives only in `frontend/src/siteContent.ts` and that there are no delete endpoints. In the code, `GET /api/site-content` and `PATCH /api/admin/site-content` (project name, tagline, description, team roles) are DB-backed, with a `ContentEditor` in `main.tsx`. `siteContent.ts` is the fallback, and the home-page brief (problem, objectives, users, features) is hard-coded there. `DELETE /api/presentations/{id}` exists (`content_admin` role, removes S3 objects first).
-- `docs/development-log.md` stops at 2026-10-18 and has no entries for the later engine and portal work.
 - Test counts in the docs are point-in-time. Re-run before quoting them.
