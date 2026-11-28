@@ -88,7 +88,7 @@ class ArcherReportPathTests(TestCase):
     user = SimpleNamespace(id=1, role="ADMIN", must_change_password=False)
 
     def analyze(self):
-        settings = SimpleNamespace(archer_binary=sys.executable, max_upload_mb=50)
+        settings = SimpleNamespace(archer_binary=sys.executable, max_upload_mb=50, archer_max_files=5000, archer_max_total_mb=45)
         with patch.object(main, "get_settings", return_value=settings), patch.object(main.subprocess, "run", side_effect=fake_engine):
             return asyncio.run(
                 main.analyze_repository(
