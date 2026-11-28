@@ -43,5 +43,4 @@ cd frontend && npm run build                          # tsc -b && vite build (ty
 - **LLM explanation layer** is design-only ([docs/llm-explanation-layer.md](docs/llm-explanation-layer.md)). The Explain button is disabled and no provider exists. Do not wire one in without being asked.
 
 ## Known doc drift (code is authoritative)
-- README says public copy lives only in `frontend/src/siteContent.ts` and that there are no delete endpoints. In the code, `GET /api/site-content` and `PATCH /api/admin/site-content` (project name, tagline, description, team roles) are DB-backed, with a `ContentEditor` in `main.tsx`. `siteContent.ts` is the fallback, and the home-page brief (problem, objectives, users, features) is hard-coded there. `DELETE /api/presentations/{id}` exists (`content_admin` role, removes S3 objects first).
 - Test counts in the docs are point-in-time. Re-run before quoting them.

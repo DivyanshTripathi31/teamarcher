@@ -73,7 +73,9 @@ For AWS, create a private bucket and attach a least-privilege IAM role to EC2. T
 
 ## Updating public website copy
 
-The public project name, description, team roles, and current placeholder text are intentionally editable without an admin login in `frontend/src/siteContent.ts`. This keeps normal project copy changes simple and reviewable in Git. Admin login is required only for protected operational data: profile settings and presentation uploads/publishing. Planning V1’s required section structure is in `frontend/src/main.tsx`.
+The project name, tagline, description and team roles are stored in the database. A student `ADMIN` edits them in the portal (**Site content**); `GET /api/site-content` serves them publicly and `PATCH /api/admin/site-content` saves them, for `ADMIN` only (the `INSTRUCTOR` cannot). `frontend/src/siteContent.ts` is the fallback shown until the API answers or when it is unreachable.
+
+The home-page brief (problem, objectives, intended users and core features) is written into the layout and is edited in `frontend/src/siteContent.ts`, so changes go through Git and review. The portal editor does not edit it, although the API still requires those four fields to be non-empty. Planning V1’s required section structure is in `frontend/src/main.tsx`.
 
 ## Initial users
 
@@ -87,17 +89,18 @@ Initial identifiers are uppercase full names (for example, `DIVYANSH TRIPATHI` a
 4. Only after successful storage it writes a database record; the dashboard then publishes it.
 5. A published version gets a stable public route: `/presentations/{title-version}`.
 
-The unique `(title, version)` constraint prevents overwriting an old version. Published pages include an in-site file browser and preview PDFs, images and text files in the document stage. Publishing only changes the new record’s published state; there are no normal delete or replace endpoints.
+The unique `(title, version)` constraint prevents overwriting an old version. Published pages include an in-site file browser and preview PDFs, images and text files in the document stage. Publishing only changes the new record’s published state. A version cannot be replaced or edited. An `ADMIN` can delete a whole version (`DELETE /api/presentations/{id}`), which removes its stored objects first and keeps the database record if storage deletion fails.
 
 ## API
 
-- `POST /api/auth/login`, `GET /api/auth/me`
-- `PATCH /api/users/me`, `POST /api/users/me/password`
-- `GET /api/presentations`, `GET /api/presentations/{slug}`
-- `POST /api/presentations/upload`, `POST /api/presentations/{id}/publish`
-- `GET /api/admin/dashboard`
-- `GET /api/site-content`, `PATCH /api/admin/site-content`
-- `POST /api/archer/analyze` accepts a repository folder and returns the JSON Archer analysis report. The optional `frameworks` form field (comma-separated: `actix-web`, `axum`, `rocket`, `poem`; `auto` or empty for the default) restricts the analysis to those frameworks; unknown names are rejected with `422`. By default every supported framework is analysed and each file is read as the framework it uses.
+Roles: `ADMIN` is a student admin, `INSTRUCTOR` can upload, publish and analyse but not edit site content or delete versions.
+
+- Health: `GET /health` and `GET /api/health` (database-independent).
+- Auth and profile: `POST /api/auth/login`, `GET /api/auth/me`, `PATCH /api/users/me`, `POST /api/users/me/password`, `POST /api/users/me/avatar` (PNG, JPG or WEBP).
+- Public: `GET /api/team`, `GET /api/team/{slug}`, `GET /api/site-content`, `GET /api/presentations`, `GET /api/presentations/{slug}`, and `GET /api/files/{object_key}` (serves locally stored files when object storage is the local fallback).
+- `ADMIN` or `INSTRUCTOR`: `POST /api/presentations/upload`, `POST /api/presentations/{id}/publish`, `GET /api/admin/dashboard`, `POST /api/archer/analyze`.
+- `ADMIN` only: `PATCH /api/admin/site-content`, `DELETE /api/presentations/{id}`.
+- `POST /api/archer/analyze` accepts a repository folder and returns the JSON Archer analysis report. It reads Actix-Web, Axum, Rocket and Poem services. The optional `frameworks` form field (comma-separated: `actix-web`, `axum`, `rocket`, `poem`; `auto` or empty for the default) restricts the analysis to those frameworks; unknown names are rejected with `422`. By default every supported framework is analysed and each file is read as the framework it uses.
 
 The analysis service runs the Rust binary configured by `ARCHER_BINARY`. For local development, build it with `cd archer-starter && cargo build`; production deployments should use `cargo build --release` and set the absolute release-binary path in the backend environment.
 
