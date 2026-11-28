@@ -49,7 +49,7 @@ export function buildReportHtml(report: PdfReport, repoName: string, generated =
 
   // --- Overview -----------------------------------------------------------------------------------
   const lead = routeCount === 0
-    ? `<p class="callout warn"><b>No routes were extracted, so this is not a clean result.</b> Archer reads Actix-Web and Axum route declarations only. Repositories using Rocket, Warp or other frameworks, and library crates, report zero routes even when they contain authorization logic.</p>`
+    ? `<p class="callout warn"><b>No routes were extracted, so this is not a clean result.</b> Archer reads Actix-Web, Axum and Rocket route declarations only. Repositories using Warp, Poem or other frameworks, and library crates, report zero routes even when they contain authorization logic.</p>`
     : `<p>Archer scanned <b>${plural(report.files_scanned ?? 0, 'Rust file')}</b> and extracted <b>${plural(routeCount, 'route')}</b>. ` +
       (assessments.length
         ? `For each route it recorded the authorization evidence it could recognise: <b>${counts.protected}</b> with a verified check, <b>${counts.identity + counts.unverified}</b> where evidence was found but could not be verified, and <b>${counts.none}</b> with no recognised authorization evidence. `
@@ -161,7 +161,7 @@ export function buildReportHtml(report: PdfReport, repoName: string, generated =
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(reportFileStem(repoName, generated))}</title><style>${css}</style></head><body><main>
 <header><div class="eyebrow">ARCHER · AUTHORIZATION DRIFT ANALYSIS</div><h1>${esc(repoName)}</h1>
-<div class="muted">Generated ${esc(generated.toISOString().slice(0, 16).replace('T', ' '))} UTC · Actix-Web and Axum analysis · deterministic engine output</div></header>
+<div class="muted">Generated ${esc(generated.toISOString().slice(0, 16).replace('T', ' '))} UTC · Actix-Web, Axum and Rocket analysis · deterministic engine output</div></header>
 <h2 style="margin-top:0">1. Overview</h2>${lead}<div class="tiles"><div class="tile"><b>${report.files_scanned ?? 0}</b><span>Files scanned</span></div><div class="tile"><b>${routeCount}</b><span>Routes extracted</span></div><div class="tile"><b>${groups.length}</b><span>Peer groups</span></div><div class="tile ${driftCount ? 'none' : ''}"><b>${driftCount}</b><span>Potential drift</span></div></div>
 ${tiles ? `<div class="eyebrow">ROUTES BY STATUS</div><div class="tiles">${tiles}</div>` : ''}${peerNote}
 <h2>2. Potential drift</h2>${findingsHtml}
@@ -169,7 +169,7 @@ ${tiles ? `<div class="eyebrow">ROUTES BY STATUS</div><div class="tiles">${tiles
 <ul><li><b>Potential drift is not a confirmed vulnerability.</b> A flagged route differs from its peers' authorization pattern and warrants review.</li>
 <li><b>No recognised evidence is not proof of no authorization.</b> Routes may be protected by a proxy, gateway, custom guard or helper Archer does not recognise.</li>
 <li><b>No findings is not proof of security.</b> Routes without peers cannot be compared, and unverified checks are reported as unverified.</li>
-<li>Only Actix-Web and Axum are analysed. Authorization helper recognition is name-based, and calls into helper bodies are not followed.</li></ul>
+<li>Only Actix-Web, Axum and Rocket are analysed. Authorization helper recognition is name-based, and calls into helper bodies are not followed.</li></ul>
 <h2>4. Route security status</h2>${routeSection}
 <h2>5. Peer groups and inferred patterns</h2>${groupSection}
 <footer>Produced by ARCHER from the uploaded source snapshot. Counts and statuses restate the engine's JSON report; nothing here was inferred beyond it.</footer></main></body></html>`
