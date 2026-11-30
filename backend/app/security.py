@@ -9,7 +9,9 @@ from .config import get_settings
 passwords = CryptContext(schemes=["argon2"], deprecated="auto")
 bearer = HTTPBearer(auto_error=False)
 def hash_password(password: str) -> str: return passwords.hash(password)
-def verify_password(password: str, password_hash: str) -> bool: return passwords.verify(password, password_hash)
+def verify_password(password: str, password_hash: Optional[str]) -> bool:
+    """Return False for passwordless accounts without invoking the hash backend."""
+    return bool(password_hash) and passwords.verify(password, password_hash)
 def create_token(user_id: int) -> str:
     s = get_settings(); exp = datetime.now(timezone.utc) + timedelta(minutes=s.jwt_expire_minutes)
     return jwt.encode({"sub": str(user_id), "exp": exp}, s.jwt_secret, algorithm="HS256")

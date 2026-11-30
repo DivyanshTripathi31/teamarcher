@@ -9,6 +9,7 @@ from unittest.mock import patch
 from fastapi import UploadFile
 
 from app import main
+from app.analysis_execution import AnalyzerResult
 
 
 def upload(name, contents):
@@ -80,21 +81,32 @@ def engine_report(root):
     }
 
 
-def fake_engine(command, **_kwargs):
-    return SimpleNamespace(returncode=0, stdout=json.dumps(engine_report(command[2])), stderr="")
+async def fake_engine(_binary, root, _timeout_seconds, _max_report_bytes, *, frameworks=None):
+    del frameworks
+    return AnalyzerResult(returncode=0, stdout=json.dumps(engine_report(root)), stderr="")
 
 
 class ArcherReportPathTests(TestCase):
     user = SimpleNamespace(id=1, role="ADMIN", must_change_password=False)
 
     def analyze(self):
-        settings = SimpleNamespace(archer_binary=sys.executable, max_upload_mb=50, archer_max_files=5000, archer_max_total_mb=45)
-        with patch.object(main, "get_settings", return_value=settings), patch.object(main.subprocess, "run", side_effect=fake_engine):
+        settings = SimpleNamespace(
+            archer_binary=sys.executable,
+            max_upload_mb=50,
+            analysis_privileged_max_files=500,
+            analysis_privileged_max_total_bytes=25 * 1024 * 1024,
+            analysis_privileged_timeout_seconds=120,
+            analysis_privileged_user_quota=10,
+            analysis_global_slot_enabled=False,
+            analysis_max_report_bytes=5 * 1024 * 1024,
+        )
+        with patch.object(main, "get_settings", return_value=settings), patch.object(main, "run_archer_engine", side_effect=fake_engine), patch.object(main, "consume_analysis_limits"):
             return asyncio.run(
                 main.analyze_repository(
                     relative_paths=json.dumps(["Cargo.toml", "src/main.rs"]),
                     files=[upload("Cargo.toml", b"[package]\n"), upload("main.rs", b"fn main() {}\n")],
                     user=self.user,
+                    db=object(),
                 )
             )
 

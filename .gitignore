@@ -17,3 +17,6 @@ data/minio/
 tools/minio
 tools/gh/
 *.sqlite3
+backend/scripts/*.local.json
+
+/backend/archer-google-auth-local.sqlite
