@@ -55,11 +55,16 @@ async def run_archer_engine(
     root: Path,
     timeout_seconds: int,
     max_report_bytes: int,
+    *,
+    frameworks: list[str] | None = None,
 ) -> AnalyzerResult:
     """Run the existing binary without a shell and clean up descendants on exit."""
+    command = [binary, "--json", str(root)]
+    if frameworks:
+        command.extend(["--frameworks", ",".join(frameworks)])
     with tempfile.TemporaryFile(mode="w+b") as stdout_file, tempfile.TemporaryFile(mode="w+b") as stderr_file:
         process = subprocess.Popen(
-            [binary, "--json", str(root)],
+            command,
             stdout=stdout_file,
             stderr=stderr_file,
             start_new_session=True,
