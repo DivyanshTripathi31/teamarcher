@@ -55,7 +55,7 @@ def user(user_id, role, must_change_password=False):
     return SimpleNamespace(id=user_id, role=role, must_change_password=must_change_password)
 
 
-async def successful_engine(_binary, _root, _timeout, _max_report):
+async def successful_engine(_binary, _root, _timeout, _max_report, **_kwargs):
     return AnalyzerResult(returncode=0, stdout=json.dumps({"routes": [], "findings": [], "parse_errors": []}), stderr="")
 
 
@@ -138,7 +138,7 @@ class AnalyzerLimitTests(unittest.TestCase):
 
     def test_timeout_and_capacity_errors_are_non_sensitive(self):
         actor = user(1, "USER")
-        async def timed_out(*_args):
+        async def timed_out(*_args, **_kwargs):
             raise AnalyzerTimedOut
         with self.assertRaises(HTTPException) as timeout_error:
             self.analyze(actor, [upload("main.rs")], engine=timed_out)
